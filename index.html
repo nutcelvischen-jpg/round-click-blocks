@@ -242,7 +242,7 @@ function pour(near,used=[]){
 function done(before){undoS.push(before);if(undoS.length>150)undoS.shift();redoS=[];sync();save()}
 function save(){try{localStorage.setItem(KEY,snap())}catch{}}
 function hold(parts,extra){held={views:views(parts),v:0,manual:false,...extra};tell()}
-function newBlock(c){cancel();if(blocks.size>=MAX)return tell(`墊子上最多 ${MAX} 顆`,true);hold([{c:tone(c),o:[0,0,0],d:DIR.U}],{again:c});aim()}
+function newBlock(c){cancel();if(blocks.size>=MAX)return tell(`墊子上最多 ${MAX} 顆`,true);hold([{c:tone(c),o:[0,0,0],d:DIR.U}],{again:c});if(touch)mouse=null;aim()}
 const tone=c=>c===BOW?RAIN[bow++%7]:c;
 function pick(b){
   const before=snap(),g=whole?chain(b):[b];
@@ -373,6 +373,7 @@ function fit(){
 }
 const Y=new THREE.Vector3(0,1,0),M=new THREE.Matrix4(),ONE=new THREE.Vector3(1,1,1),spin=d=>new THREE.Quaternion().setFromUnitVectors(Y,new THREE.Vector3(...d)),spot=p=>new THREE.Vector3(p[0],p[1]+.5,p[2]);
 function sync(){
+  if(!held)ghost.count=glow.count=0; // nothing in hand, so no preview may stay on the mat
   for(const id of vis.keys())if(!blocks.has(id))vis.delete(id);
   let i=0;const n=KINDS.map(()=>0);
   for(const b of blocks.values()){
