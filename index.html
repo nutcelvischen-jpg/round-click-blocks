@@ -27,7 +27,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PingFang TC",
 #stage canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
 #load{position:absolute;top:0;right:0;bottom:0;left:0;margin:0;display:grid;place-items:center;font-weight:700}
 header{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:calc(16px + env(safe-area-inset-left,0px));right:calc(16px + env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;justify-content:space-between;pointer-events:none}
-header>*{pointer-events:auto}
+#tools{pointer-events:auto}#tools svg{display:block;width:18px;height:18px}
 h1{margin:0;font-size:clamp(22px,3.4vw,34px);line-height:1.1;font-weight:900}
 #sum{margin:4px 0 0;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
 button{font:inherit;font-weight:700;color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;white-space:nowrap}
@@ -37,23 +37,28 @@ button:disabled{opacity:.42;cursor:default}
 button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .row{touch-action:pan-x;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px}
 .row>*{flex:none}
-#dock{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(860px,calc(100% - 24px));display:grid;gap:8px}
-#hint{justify-self:center;max-width:100%;margin:0;padding:7px 16px;border-radius:99px;background:var(--ink);color:var(--card);font-size:15px;font-weight:500;text-align:center}
-#hint.bad{background:#a32a1c;color:#fff}
-#hand{justify-content:center;justify-content:safe center}#hand i{font-style:normal}
-#hand[hidden]{display:none}
-#tray{background:var(--card);border:1px solid var(--edge);border-radius:20px;padding:9px;display:grid;gap:6px}
+/* The box of blocks: a strip along the bottom, or a rail at the left when the screen is wide */
+#tray{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(940px,calc(100% - 24px));background:var(--card);border:1px solid var(--edge);border-radius:20px;padding:8px;display:grid;gap:6px}
+#tray.into{outline:4px solid var(--hot)}
 #chips{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
-#chips button{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:78px;padding:4px 2px;border-radius:14px}
+#chips button{touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:78px;padding:3px 2px;border-radius:14px}
 #chips svg{width:36px;height:38px;flex:none}
 #chips b{display:block;font-size:15px;line-height:1.2}
-#chips small{display:block;font-size:13px;font-weight:500;color:inherit;opacity:.8;text-align:center}
-#more{align-items:center}
-#more span{font-size:14px;color:var(--soft);padding-inline-start:6px}
+#chips small{display:block;font-size:13px;line-height:1.3;font-weight:500;color:inherit;opacity:.8;text-align:center}
+#mode{display:flex;gap:6px}
+#fold{margin-inline-start:auto}
+#tray.fold{width:auto;padding:5px}
+#tray.fold #chips,#tray.fold #one,#tray.fold #all{display:none}
+#hint{position:fixed;left:calc(var(--l,0px) + 12px);right:12px;bottom:max(calc(var(--b,0px) + 8px),calc(12px + env(safe-area-inset-bottom,0px)));width:fit-content;max-width:calc(100% - var(--l,0px) - 24px);margin:0 auto;padding:7px 16px;border-radius:99px;background:var(--ink);color:var(--card);font-size:15px;font-weight:500;text-align:center;pointer-events:none}
+#hint.bad{background:#a32a1c;color:#fff}
+#hand{position:fixed;left:0;right:0;bottom:max(calc(var(--b,0px) + 8px),calc(12px + env(safe-area-inset-bottom,0px)));display:flex;justify-content:center;gap:8px;pointer-events:none}
+#hand button{pointer-events:auto;touch-action:none}
+#hand i{font-style:normal}
+#hand[hidden]{display:none}
+#hand:not([hidden])+#hint{margin-bottom:60px}
+body.dragging #hand button:not(#turn){display:none}
 #coarse{display:none}
 @media(pointer:coarse){#coarse{display:inline-block}#hand i{display:none}}
-#chips button{touch-action:none}
-#tray.into{outline:4px solid var(--hot)}
 #works{position:fixed;top:0;right:0;bottom:0;left:0;z-index:5;display:grid;place-items:center;padding:20px;background:#0c2226b8}
 #works[hidden]{display:none}
 #works section{width:min(720px,100%);max-height:100%;overflow-y:auto;touch-action:pan-y;background:var(--card);border-radius:22px;padding:18px;display:grid;gap:14px}
@@ -66,9 +71,26 @@ button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:v
 #list span{font-size:14px;color:var(--soft)}
 #list div{display:flex;gap:6px}
 #list button{flex:1;padding:0 6px}
-@media(pointer:coarse) and (min-width:700px){button{min-height:50px;font-size:17px}#chips button{min-height:98px}#chips svg{width:48px;height:50px}#chips b{font-size:16px}#hint{font-size:17px;padding:9px 20px}#dock{width:min(940px,calc(100% - 28px))}}
-@media(max-width:560px){header{top:calc(10px + env(safe-area-inset-top,0px))}#tools{gap:5px}#tools button{padding:0 9px;font-size:15px}#chips{grid-template-columns:repeat(5,minmax(0,1fr))}#chips button{min-height:70px}#chips svg{width:30px;height:32px}#hint{font-size:14px}}
-@media(max-height:560px){#more{display:none}}
+#samples{display:flex;flex-wrap:wrap;gap:8px}
+@media(pointer:coarse) and (min-width:700px){button{min-height:50px;font-size:17px}#chips button{min-height:92px}#chips svg{width:46px;height:48px}#chips b{font-size:16px}#hint{font-size:17px;padding:9px 20px}}
+@media(max-width:560px){header{top:calc(10px + env(safe-area-inset-top,0px))}#tools{gap:5px}#tools button{padding:0 9px;font-size:15px}#chips{grid-template-columns:repeat(5,minmax(0,1fr))}#chips button{min-height:64px}#chips svg{width:28px;height:30px}#hint{font-size:14px}}
+@media(min-width:700px) and (orientation:landscape){
+  #tray{left:calc(12px + env(safe-area-inset-left,0px));top:calc(84px + env(safe-area-inset-top,0px));bottom:auto;transform:none;width:168px}
+  #chips{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #chips button{min-height:clamp(50px,10.2vh,90px)}
+  #chips svg{width:clamp(24px,5.2vh,46px);height:clamp(25px,5.4vh,48px)}
+  #mode{display:grid;grid-template-columns:1fr 1fr}#mode button{padding:0 4px}#fold{grid-column:1/-1;margin:0}
+  #tray.fold #mode{display:block}#tray.fold #fold{padding:0 16px}
+  #hand{left:auto;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));flex-direction:column}
+  #hand button{min-height:56px;min-width:104px}
+  #hand:not([hidden])+#hint{margin-bottom:0}
+  #hint{max-width:calc(100% - var(--l,0px) - 280px)}
+}
+@media(min-width:700px) and (max-height:520px) and (orientation:landscape){
+  header{justify-content:flex-end}header>div:first-child{display:none}button,#hand button{min-height:44px}#hand{gap:5px}
+  #tray{top:calc(62px + env(safe-area-inset-top,0px));width:236px}
+  #chips{grid-template-columns:repeat(4,minmax(0,1fr))}#chips small{display:none}
+}
 </style>
 </head>
 <body>
@@ -77,27 +99,23 @@ button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:v
   <div><h1>圓扣積木組裝台</h1><p id="sum">&nbsp;</p></div>
   <div class="row" id="tools">
     <button id="undo" title="Ctrl + Z">復原</button><button id="redo" title="Ctrl + Y">重做</button>
-    <button id="left" aria-label="視角向左轉">◀</button><button id="fit" title="F">看全部</button><button id="right" aria-label="視角向右轉">▶</button><button id="book">作品</button><button id="snd" aria-pressed="true">聲音</button><button id="clear">全部收回</button>
+    <button id="left" aria-label="視角向左轉"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M13 3v12L4 9Z" fill="currentColor"/></svg></button><button id="fit" title="F">看全部</button><button id="right" aria-label="視角向右轉"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3v12l9-6Z" fill="currentColor"/></svg></button><button id="book">作品和範例</button><button id="snd" aria-pressed="true">聲音</button><button id="clear">全部收回</button>
   </div>
 </header>
-<div id="dock">
-  <p id="hint" role="status">先選一個顏色，或點桌上的積木拿起來</p>
-  <div class="row" id="hand" hidden>
-    <button id="coarse">放下</button><button id="turn">轉向<i>（R）</i></button><button id="box">收回盒子<i>（Del）</i></button><button id="drop">取消<i>（Esc）</i></button>
-  </div>
-  <section id="tray" aria-label="積木盒">
-    <div id="chips"></div>
-    <div class="row" id="more">
-      <button id="one" aria-pressed="true">拿單顆</button><button id="all" aria-pressed="false">拿整串</button>
-      <button id="pour">倒出一組 55 顆</button><span>範例</span>
-      <button data-ex="bow">彩虹串</button><button data-ex="gate">城門</button><button data-ex="dog">小狗</button><button data-ex="robot">機器人</button>
-    </div>
-  </section>
+<section id="tray" aria-label="積木盒">
+  <div id="chips"></div>
+  <div id="mode"><button id="one" aria-pressed="true">拿單顆</button><button id="all" aria-pressed="false">拿整串</button><button id="fold" aria-expanded="true" aria-controls="chips">收起積木盒</button></div>
+</section>
+<div id="hand" hidden>
+  <button id="coarse">放下</button><button id="turn">轉向<i>（R）</i></button><button id="box">收回盒子<i>（Del）</i></button><button id="drop">取消<i>（Esc）</i></button>
 </div>
+<p id="hint" role="status"></p>
 <div id="works" role="dialog" aria-modal="true" aria-labelledby="wt" hidden><section>
   <div class="top"><h2 id="wt">我的作品</h2><button id="shut">關閉</button></div>
   <div class="top"><p id="wmsg" role="status"></p><button id="keep">儲存現在的作品</button></div>
   <div id="list"></div>
+  <h2>範例</h2>
+  <div id="samples"><button data-ex="bow">彩虹串</button><button data-ex="gate">城門</button><button data-ex="dog">小狗</button><button data-ex="robot">機器人</button><button id="pour">倒出一組 55 顆</button></div>
 </section></div>
 <script src="three.min.js"></script>
 <script src="OrbitControls.js"></script>
@@ -249,7 +267,7 @@ function turn(back){
 function step(a,b){if(held)return cancel();if(!a.length)return;b.push(snap());restore(a.pop());sync();save();tell()}
 function tell(msg,bad){
   const h=$('hint');h.className=bad?'bad':'';
-  h.textContent=msg||(held?(touch?'拖到想接的那一面再放開':'移到想接的那一面，點一下放下'):touch?'用手指拖積木去扣，也可以從下面拖一顆出來':'拖積木去扣，或先選一個顏色');
+  h.textContent=msg||(held?(touch?'拖到想接的那一面再放開':'移到想接的那一面，點一下放下'):touch?'用手指拖積木去扣，也可以從積木盒拖一顆出來':'拖積木去扣，或先選一個顏色');
   $('hand').hidden=!held;$('undo').disabled=!undoS.length&&!held;$('redo').disabled=!redoS.length;
   document.querySelectorAll('#chips button').forEach((b,i)=>b.setAttribute('aria-pressed',!!held&&held.again===i));
 }
@@ -322,7 +340,7 @@ function start(saved){
   glow=many(new THREE.BoxGeometry(1.05,1.05,1.05),new THREE.MeshBasicMaterial({transparent:true,opacity:.26,depthWrite:false}));
   for(let i=0;i<MAX;i++)glow.setColorAt(i,new THREE.Color(1,1,1));
   paint();new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme: dark)').addEventListener('change',paint);
-  new ResizeObserver(size).observe($('stage'));size();
+  const watch=new ResizeObserver(size);watch.observe($('stage'));watch.observe($('tray'));size();RAIL.addEventListener('change',()=>{size();fit()});
   let ok=false;if(saved)try{restore(saved);ok=true}catch{blocks.clear();occ.clear()}
   if(!ok){addSample('robot',[-1,0,0]);addSample('bow',[1,0,4]);pour([0,0,1],[...SAMPLES.robot,...SAMPLES.bow].map(p=>p.c))}
   sync();fit();tell();bind();requestAnimationFrame(loop);
@@ -333,13 +351,25 @@ function paint(){
   const css=v=>{probe.style.color=`var(${v})`;return lin(getComputedStyle(probe).color)};
   scene.background=css('--bg').convertLinearToSRGB();mat.material.color=css('--mat');grid.material.color=css('--line');probe.remove();dirty=true;
 }
-function size(){const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true}
+const RAIL=matchMedia('(min-width:700px) and (orientation:landscape)');let free={x:1,y:1};
+function size(){const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;
+  const t=$('tray'),box=t.getBoundingClientRect(),l=RAIL.matches&&!t.classList.contains('fold')?box.right:0,b=RAIL.matches?0:Math.max(0,h-box.top),top=$('tools').getBoundingClientRect().bottom;
+  document.documentElement.style.setProperty('--l',l+'px');document.documentElement.style.setProperty('--b',b+'px');
+  free={x:(w-l)/w,y:Math.max(.3,(h-top-b)/h)};cam.setViewOffset(w,h,-l/2,(b-top)/2,w,h);dirty=true;
+}
 function fit(){
   const b=new THREE.Box3();for(const x of blocks.values())b.expandByPoint(new THREE.Vector3(x.p[0],x.p[1]+.5,x.p[2]));
   if(b.isEmpty())b.set(new THREE.Vector3(-4,0,-4),new THREE.Vector3(4,1,4));
-  const c=b.getCenter(new THREE.Vector3()),r=Math.max(3.4,b.getSize(new THREE.Vector3()).length()/2+.9),a=Math.min(1,cam.aspect);
-  const far=r/Math.sin(19*Math.PI/180)/Math.max(.55,a)*1.02;orbit.target.set(c.x,Math.max(0,c.y-r*.22),c.z);
-  cam.position.copy(orbit.target).add(new THREE.Vector3(.42,.62,.82).normalize().multiplyScalar(Math.min(76,far)));orbit.update();dirty=true;
+  const c=b.getCenter(new THREE.Vector3()),r=Math.max(3.4,b.getSize(new THREE.Vector3()).length()/2+.9);
+  const far=r/Math.sin(Math.atan(Math.tan(19*Math.PI/180)*Math.min(free.y,cam.aspect*free.x)))*.92;orbit.target.set(c.x,Math.max(0,c.y-r*.06),c.z);
+  cam.position.copy(orbit.target).add(new THREE.Vector3(.42,.62,.82).normalize().multiplyScalar(Math.min(76,far)));orbit.update();
+  // Then move in or out until the blocks just fill the part of the screen that is free
+  for(let k=0;k<5&&blocks.size;k++){
+    cam.updateMatrixWorld();let m=0;const v=new THREE.Vector3(),o=cam.view;
+    for(const x of blocks.values())for(const a of [-.6,.6])for(const e of [0,1.2])for(const g of [-.6,.6]){v.set(x.p[0]+a,x.p[1]+e,x.p[2]+g).project(cam);m=Math.max(m,Math.abs(v.x+2*o.offsetX/o.fullWidth)/free.x,Math.abs(v.y-2*o.offsetY/o.fullHeight)/free.y)}
+    const d=cam.position.clone().sub(orbit.target);cam.position.copy(orbit.target).add(d.setLength(Math.min(76,Math.max(13,d.length()*(.35+.65*m/.88)))));orbit.update();
+  }
+  dirty=true;
 }
 const Y=new THREE.Vector3(0,1,0),M=new THREE.Matrix4(),ONE=new THREE.Vector3(1,1,1),spin=d=>new THREE.Quaternion().setFromUnitVectors(Y,new THREE.Vector3(...d)),spot=p=>new THREE.Vector3(p[0],p[1]+.5,p[2]);
 function sync(){
@@ -374,8 +404,8 @@ function works(){
   const read=()=>{try{return JSON.parse(localStorage.getItem(SAVES))||[]}catch{return[]}},write=a=>{try{localStorage.setItem(SAVES,JSON.stringify(a));return true}catch{return false}};
   const say=t=>$('wmsg').textContent=t,el=(t,x)=>{const n=document.createElement(t);if(x)n.textContent=x;return n};
   function photo(){
-    glow.count=ghost.count=0;ren.render(scene,cam);const a=ren.domElement,p=document.createElement('canvas');p.width=320;p.height=240;
-    const h=Math.min(a.height,a.width*.75),w=h/.75;p.getContext('2d').drawImage(a,(a.width-w)/2,(a.height-h)*.4,w,h,0,0,320,240);return p.toDataURL('image/jpeg',.72);
+    glow.count=ghost.count=0;cam.clearViewOffset();ren.render(scene,cam);const a=ren.domElement,p=document.createElement('canvas');p.width=320;p.height=240;
+    const h=Math.min(a.height,a.width*.75),w=h/.75;p.getContext('2d').drawImage(a,(a.width-w)/2,(a.height-h)/2,w,h,0,0,320,240);size();return p.toDataURL('image/jpeg',.72);
   }
   function draw(){
     const all=read();$('list').replaceChildren(...all.map(w=>{
@@ -431,12 +461,12 @@ function aim(){
   ren.domElement.style.cursor=held?'grabbing':over?'grab':'';dirty=true;
 }
 function bind(){
-  const c=ren.domElement;let down=null,fingers=0,drag=null,skip=false;
+  const c=ren.domElement;let down=null,drag=null,skip=false;const on=new Set();
   // Dragging a block moves it; dragging the mat turns the view; two fingers zoom and pan.
   // This listens on the way down, so it can switch the camera off before OrbitControls sees the touch.
   $('stage').addEventListener('pointerdown',e=>{
-    if(e.isPrimary)fingers=0;fingers++;touch=e.pointerType!=='mouse';
-    down=fingers===1&&e.button===0?[e.clientX,e.clientY]:null;
+    if(drag&&drag.on)return;if(e.isPrimary)on.clear();on.add(e.pointerId);touch=e.pointerType!=='mouse';
+    down=on.size===1&&e.button===0?[e.clientX,e.clientY]:null;
     if(!down){if(drag&&!drag.on){drag=null;orbit.enabled=true}return}
     mouse=[...down];const t=look();
     if(held?touch&&t&&t.onGhost:t&&t.b){drag={id:e.pointerId,x:down[0],y:down[1],b:held?null:t.b};orbit.enabled=false}
@@ -445,25 +475,25 @@ function bind(){
     if(!drag||e.pointerId!==drag.id)return;
     if(!drag.on){
       if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8)return;
-      drag.on=skip=dragging=true;down=null;
+      drag.on=skip=dragging=true;down=null;document.body.classList.add('dragging');
       if(drag.b)pick(drag.b);else if(drag.chip!==undefined)newBlock(drag.chip);
-      if(!held){drag=null;dragging=false;orbit.enabled=true;return}
+      if(!held){drag=null;dragging=false;document.body.classList.remove('dragging');orbit.enabled=true;return}
       held.again=undefined;
     }
     // A finger hides what is under it, so the block floats a little above it
     mouse=[e.clientX,e.clientY-(e.pointerType==='touch'?LIFT:0)];aim();
-    const r=$('tray').getBoundingClientRect(),into=e.clientY>r.top&&e.clientX>r.left&&e.clientX<r.right;
+    const r=$('tray').getBoundingClientRect(),into=e.clientY>r.top&&e.clientY<r.bottom&&e.clientX>r.left&&e.clientX<r.right;
     $('tray').classList.toggle('into',into);if(into)tell('放開就收回盒子');
   });
   const finish=(e,ok)=>{
-    fingers=Math.max(0,fingers-1);if(!drag||e.pointerId!==drag.id)return;
-    const was=drag,into=$('tray').classList.contains('into');drag=null;dragging=false;orbit.enabled=true;$('tray').classList.remove('into');
+    on.delete(e.pointerId);if(!drag||e.pointerId!==drag.id)return;
+    const was=drag,into=$('tray').classList.contains('into');drag=null;dragging=false;document.body.classList.remove('dragging');orbit.enabled=true;$('tray').classList.remove('into');
     if(!was.on)return;setTimeout(()=>skip=false,80);if(!held)return;
     if(ok&&into)return toBox();
     if(ok&&shown&&shown.ok)return place();
     const why=shown?WHY[shown.why]:'要放在墊子上才行';cancel();if(ok)tell(why,true);
   };
-  addEventListener('pointerup',e=>finish(e,true));addEventListener('pointercancel',e=>{down=null;finish(e,false);fingers=0});
+  addEventListener('pointerup',e=>finish(e,true));addEventListener('pointercancel',e=>{down=null;finish(e,false);on.clear()});
   c.addEventListener('pointermove',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])>7)down=null;if(e.pointerType==='touch'||e.buttons)return;touch=e.pointerType!=='mouse';mouse=[e.clientX,e.clientY];aim()});
   c.addEventListener('pointerleave',e=>{if(e.pointerType==='touch'||drag)return;mouse=null;aim()});
   c.addEventListener('pointerup',e=>{
@@ -477,12 +507,14 @@ function bind(){
   $('left').onclick=()=>sway-=Math.PI/4;$('right').onclick=()=>sway+=Math.PI/4;
   $('undo').onclick=()=>step(undoS,redoS);$('redo').onclick=()=>step(redoS,undoS);$('fit').onclick=fit;
   $('snd').onclick=()=>{sound=!sound;$('snd').setAttribute('aria-pressed',sound)};
-  $('clear').onclick=()=>{cancel();if(!blocks.size)return;const b=snap();blocks.clear();occ.clear();done(b);tell('全部收回盒子了，按「復原」可以拿回來')};
-  $('turn').onclick=()=>turn();$('box').onclick=toBox;$('drop').onclick=cancel;$('coarse').onclick=place;
+  $('clear').onclick=()=>{cancel();if(!blocks.size)return;const b=snap();blocks.clear();occ.clear();done(b);fit();tell('全部收回盒子了，按「復原」可以拿回來')};
+  $('turn').onpointerdown=e=>{if(!e.button)turn()};$('turn').onclick=e=>{if(!e.detail)turn()};$('box').onclick=toBox;$('drop').onclick=cancel;$('coarse').onclick=place;
   const mode=w=>{whole=w;$('one').setAttribute('aria-pressed',!w);$('all').setAttribute('aria-pressed',w);aim()};
+  const fold=f=>{$('tray').classList.toggle('fold',f);$('fold').textContent=f?'打開積木盒':'收起積木盒';$('fold').setAttribute('aria-expanded',!f);size()};
+  $('fold').onclick=()=>fold(!$('tray').classList.contains('fold'));
   $('one').onclick=()=>mode(false);$('all').onclick=()=>mode(true);
-  $('pour').onclick=()=>{cancel();const b=snap(),n=pour([0,0,0]);if(n){done(b);fit();tell(`倒出 ${n} 顆`)}else tell(`墊子滿了，最多 ${MAX} 顆`,true)};
-  document.querySelectorAll('[data-ex]').forEach(x=>x.onclick=()=>{cancel();const b=snap();if(addSample(x.dataset.ex)){done(b);fit();tell(`放上${x.textContent}，可以拆開來改`)}else tell('墊子上沒有空位了，先收回一些',true)});
+  $('pour').onclick=()=>{$('works').hidden=true;cancel();const b=snap(),n=pour([0,0,0]);if(n){done(b);fit();tell(`倒出 ${n} 顆`)}else tell(`墊子滿了，最多 ${MAX} 顆`,true)};
+  document.querySelectorAll('[data-ex]').forEach(x=>x.onclick=()=>{$('works').hidden=true;cancel();const b=snap();if(addSample(x.dataset.ex)){done(b);fit();tell(`放上${x.textContent}，可以拆開來改`)}else tell('墊子上沒有空位了，先收回一些',true)});
   document.querySelectorAll('#chips button').forEach((x,i)=>{
     x.onclick=()=>{if(skip)return;held&&held.again===i?cancel():newBlock(i)};
     x.addEventListener('pointerdown',e=>{if(e.button||drag)return;touch=e.pointerType!=='mouse';drag={id:e.pointerId,x:e.clientX,y:e.clientY,chip:i}});
