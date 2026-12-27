@@ -1,8 +1,8 @@
 // Keeps a copy of the page so it opens with no network.
 // The page itself comes from the network when there is one, so a new version shows at once.
 // The other files come from the saved copy and are refreshed for next time.
-const CACHE = 'round-click-blocks-v2';
-const FILES = ['./', 'index.html', 'three.min.js', 'OrbitControls.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'round-click-blocks-v3';
+const FILES = ['./', 'index.html', 'three.min.js', 'OrbitControls.js', 'numbers.mp3', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 

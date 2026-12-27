@@ -292,31 +292,37 @@ function wake(){
   }catch{}
 }
 for(const k of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(k,wake,{capture:true,passive:true});
-// Counting out loud, with the English voice that comes with the device
-const ONES='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '),TENS='zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
-const words=n=>n<20?ONES[n]:n<100?TENS[n/10|0]+(n%10?'-'+ONES[n%10]:''):ONES[n/100|0]+' hundred'+(n%100?' '+words(n%100):'');
-const voice=window.speechSynthesis;let line='',speech=null;
-function speak(){
-  if(!line)return;const text=line;line='';if(!sound||!voice||!window.SpeechSynthesisUtterance)return;
-  try{
-    if(voice.speaking||voice.pending)voice.cancel();
-    speech=new SpeechSynthesisUtterance(text);speech.lang='en-US';
-    const en=voice.getVoices().filter(v=>/^en/i.test(v.lang)),v=['Samantha','Ava','Allison','Aria','Jenny','Zira','Google US English'].map(n=>en.find(v=>v.name.includes(n))).find(Boolean);if(v)speech.voice=v;
-    voice.speak(speech);
+// Counting out loud. numbers.mp3 holds 1 to 99, then 100, 200 ... 500, each in a slot of the same length.
+// It plays the same way as the click, because the iPad's own reading voice stays silent for some settings.
+const SLOT=1.4;let numbers=null,asking=null,talk=[];
+function learn(){
+  return asking=asking||fetch('numbers.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ok,no)=>{
+    const O=window.OfflineAudioContext||webkitOfflineAudioContext,p=new O(1,1,44100).decodeAudioData(b,ok,no);if(p&&p.catch)p.catch(no)})).then(b=>numbers=b).catch(()=>{asking=null});
+}
+learn();
+function hush(){for(const x of talk)try{x.stop()}catch{}talk=[]}
+function say(n){
+  if(!sound)return;if(!numbers){learn();return}
+  wake();if(!ac)return;hush();
+  try{let t=ac.currentTime+.09;
+    for(const k of [n>99?98+(n/100|0):-1,n%100-1])if(k>=0){const x=ac.createBufferSource();x.buffer=numbers;x.connect(ac.destination);x.start(t,k*SLOT+.03,SLOT-.08);talk.push(x);t+=.85}
   }catch{}
 }
-// Safari may let a page speak only while a touch ends, which comes just after the block is let go
-function count(id){const b=blocks.get(id),n=b?chain(b).length:0;if(n){line=words(n);setTimeout(speak,90)}return n}
-for(const k of ['touchend','click'])addEventListener(k,speak,{passive:true});
+function count(id){const b=blocks.get(id),n=b?chain(b).length:0;if(n)say(n);return n}
 const together=(joints,n)=>joints?`Clicked on, ${blocksOf(n)} together`:n>1?`Placed, ${blocksOf(n)} together`:'Placed';
 // Safari can leave the sound dead after the page was in the background, so start afresh on the way back
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&ac){ac.close().catch(()=>{});ac=null}});
+// A short wooden tock: two steady tones that die away at once, and a grain of noise for the snap
+let ticked=0;
 function click(n,soft=1){
   if(!sound)return;
-  wake();if(!ac||hand&&ac.state!=='running')return; // no pile of clicks waiting while a block is dragged
-  try{const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
-    o.type=n?'square':'triangle';o.frequency.setValueAtTime(n?1500:520,t);o.frequency.exponentialRampToValueAtTime(n?420:260,t+.05);
-    g.gain.setValueAtTime((n?.09:.22)*soft,t);g.gain.exponentialRampToValueAtTime(.0005,t+.08);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.09)}catch{}
+  wake();if(!ac||hand&&(ac.state!=='running'||performance.now()-ticked<140))return; // no string of clicks while a block is dragged
+  ticked=performance.now();
+  try{const t=ac.currentTime,out=(x,v,len)=>{const g=ac.createGain();g.gain.setValueAtTime(v*soft,t);g.gain.exponentialRampToValueAtTime(.0004,t+len);x.connect(g).connect(ac.destination);x.start(t);x.stop(t+len+.01)};
+    const tone=(hz,v,len)=>{const o=ac.createOscillator();o.frequency.value=hz;out(o,v,len)};
+    tone(n?760:430,.34,.05);tone(n?1930:1090,.13,.022);
+    const b=ac.createBuffer(1,ac.sampleRate*.012|0,ac.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;const x=ac.createBufferSource();x.buffer=b;out(x,n?.2:.08,.012);
+  }catch{}
 }
 
 /* ---------- one block's shape, in mm ---------- */
@@ -692,7 +698,7 @@ function bind(){
   for(const k of ['visibilitychange','pageshow'])(k==='pageshow'?window:document).addEventListener(k,()=>dirty=true);
   $('left').onclick=()=>sway-=Math.PI/4;$('right').onclick=()=>sway+=Math.PI/4;
   $('undo').onclick=()=>step(undoS,redoS);$('redo').onclick=()=>step(redoS,undoS);$('fit').onclick=fit;
-  $('snd').onclick=()=>{sound=!sound;$('snd').setAttribute('aria-pressed',sound);$('snd').textContent=sound?'Sound on':'Sound off';if(!sound&&voice)voice.cancel();click(1)};
+  $('snd').onclick=()=>{sound=!sound;$('snd').setAttribute('aria-pressed',sound);$('snd').textContent=sound?'Sound on':'Sound off';if(!sound)hush();click(1)};
   $('clear').onclick=()=>{cancel();if(!blocks.size)return;const b=snap();blocks.clear();occ.clear();done(b);fit();tell('All put away. Tap Undo to bring them back')};
   $('turn').onpointerdown=e=>{if(!e.button)turn()};$('turn').onclick=e=>{if(!e.detail)turn()};$('box').onclick=toBox;$('drop').onclick=cancel;
   const mode=w=>{whole=w;$('one').setAttribute('aria-pressed',!w);$('all').setAttribute('aria-pressed',w);aim()};

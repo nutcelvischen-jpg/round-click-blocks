@@ -22,3 +22,5 @@
 ## 檔案
 
 `index.html` 是全部的程式。3D 顯示使用 [three.js](https://threejs.org/) r128（MIT 授權，見 `LICENSE-three.txt`）。
+
+`numbers.mp3` 是數數的聲音（1 到 99，以及 100 到 500 的整百），用 Windows 內建的英文語音 Zira 錄成。
