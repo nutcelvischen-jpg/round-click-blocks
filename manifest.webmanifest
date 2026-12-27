@@ -1,8 +1,8 @@
 {
-  "name": "圓扣積木組裝台",
-  "short_name": "圓扣積木",
-  "description": "拖一顆去扣，拆開、轉向、存作品。",
-  "lang": "zh-Hant",
+  "name": "Round Click Blocks",
+  "short_name": "Click Blocks",
+  "description": "Drag a block to click it on, pull it off, turn it, and save what you build.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
