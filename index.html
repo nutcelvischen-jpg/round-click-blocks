@@ -130,7 +130,7 @@ const KINDS=[{n:'Red',hex:'#b8453f',set:2},{n:'Orange',hex:'#d9803f',set:3},{n:'
   {n:'Purple',hex:'#86609a',set:7},{n:'Rainbow',hex:'#3f9490',set:1},{n:'Pink',hex:'#d58aa5',set:8},{n:'Gray',hex:'#878d91',set:9},{n:'White',hex:'#f1eee6',set:10}];
 // The rainbow button hands out these seven in turn. Its own color, teal, comes only from there. The set counts include one of each.
 const RAIN=[0,1,2,3,6,4,5],BOW=6;let bow=0;
-const GRAMS=27.2,MAX=550,HALF=15,TOP=24,KEY='round-click-blocks-1',SAVES='round-click-saves-1';
+const GRAMS=27.2,MAX=550,HALF=15,TOP=MAX-1,KEY='round-click-blocks-1',SAVES='round-click-saves-1';
 const DIR={U:[0,1,0],D:[0,-1,0],L:[-1,0,0],R:[1,0,0],F:[0,0,1],B:[0,0,-1]},SIX=Object.values(DIR);
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],same=(a,b)=>a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2],neg=a=>a.map(x=>-x||0);
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
@@ -196,6 +196,42 @@ function choose(h,t){
   return near||cur;
 }
 
+/* ---------- going in between two blocks ----------
+   Where two blocks are clicked together, one side can move over to let the block in hand go between them. */
+const seam=(b,m)=>{const q=at(add(b.p,m));return q&&joined(b,q)?m[0]+m[1]+m[2]>0?{a:b,b:q,n:m}:{a:q,b,n:neg(m)}:null};
+// The foot of a tower counts too: the whole tower goes up and the block slides in under it
+const foot=b=>{if(b.p[1])return null;const c=chain(b);return c.length>1&&c.every(x=>x===b||x.p[1])?{a:null,b,n:DIR.U}:null};
+const middle=g=>add(g.b.p,g.n,-.5);
+function seams(){const s=[];for(const b of blocks.values()){for(const m of [DIR.U,DIR.R,DIR.F]){const g=seam(b,m);if(g)s.push(g)}const g=foot(b);if(g)s.push(g)}return s}
+function beyond(a,b){ // everything that hangs on b once it is let go from a
+  const got=new Set([b]),todo=[b];
+  while(todo.length){const x=todo.pop();for(const n of SIX){const q=at(add(x.p,n));if(!q||got.has(q)||!joined(x,q)||x===b&&q===a)continue;if(q===a)return null;got.add(q);todo.push(q)}}
+  return [...got];
+}
+function wedge(h,g,i,a=0){
+  for(const [A,B,n] of g.n[1]?[[g.a,g.b,g.n]]:[[g.a,g.b,g.n],[g.b,g.a,neg(g.n)]]){
+    const side=A?beyond(A,B):chain(B);if(!side||A&&n[1]&&side.some(b=>!b.p[1]))continue; // what stands on the mat is not pulled up
+    side.forEach(b=>occ.delete(b.p.join()));
+    const cell=A?add(A.p,n):B.p,parts=lay(h.views[i],{cell},a),j=judge(parts);let q=null;
+    if(j.ok&&(A?j.joints&&joined(parts[a],A):!j.joints)){
+      const k=1+Math.max(...parts.map(p=>add(p.p,cell,-1).reduce((t,x,m)=>t+x*n[m],0)));
+      parts.forEach(p=>occ.set(p.p.join(),p));const r=judge(side.map(b=>({p:add(b.p,n,k),d:b.d})));parts.forEach(p=>occ.delete(p.p.join()));
+      if(r.ok&&r.joints)q={ok:true,i,a,parts,cell,joints:j.joints+r.joints,push:null,gap:{g,ids:side.map(b=>b.id),n,k}};
+    }
+    side.forEach(b=>occ.set(b.p.join(),b));if(q)return q;
+  }
+  return null;
+}
+const wedges=(h,g,a)=>{for(let k=0;k<h.views.length;k++){const q=wedge(h,g,(h.v+k)%h.views.length,a);if(q)return q}return null};
+// Show the two sides apart while the block is held there, and really move them when it is let go
+let opened=null;
+function open(q){
+  const g=q&&q.gap||null;if(g===opened)return;const to=(id,p)=>{const v=vis.get(id);if(v){v.to=spot(p);if(calm.matches)v.p.copy(v.to)}};
+  if(opened)opened.ids.forEach(id=>{const b=blocks.get(id);if(b)to(id,b.p)});
+  if(g)g.ids.forEach(id=>to(id,add(blocks.get(id).p,g.n,g.k)));opened=g;dirty=true;
+}
+function part(q){if(!q.gap)return;const s=q.gap.ids.map(id=>blocks.get(id));s.forEach(take);s.forEach(b=>{b.p=add(b.p,q.gap.n,q.gap.k);put(b)})}
+
 /* ---------- falling, scattering ---------- */
 function spots(){const s=[];for(let x=-HALF;x<=HALF;x++)for(let z=-HALF;z<=HALF;z++)s.push([x,0,z]);return s}
 function freeSpot(view,near,room=1){
@@ -260,8 +296,8 @@ function place(){
   if(!held||!shown)return;
   if(!shown.ok)return tell(WHY[shown.why],true);
   const before=held.before||snap(),r=shown,again=held.again;
-  let id;for(const p of r.parts){const b=put({c:p.c,p:p.p,d:p.d});id=b.id;if(!calm.matches)from.set(b.id,add([0,0,0],r.push||DIR.D,-.45))}
-  click(r.joints);held=null;shown=null;done(before);const n=count(id);
+  part(r);let id;for(const p of r.parts){const b=put({c:p.c,p:p.p,d:p.d});id=b.id;if(!calm.matches)from.set(b.id,add([0,0,0],r.push||DIR.D,-.45))}
+  if(r.gap)settle();click(r.joints);held=null;shown=null;done(before);const n=count(id);follows(id);
   if(again!==undefined&&blocks.size<MAX){hold([{c:tone(again),o:[0,0,0],d:DIR.U}],{again});if(!touch)aim()}
   tell(together(r.joints,n));
 }
@@ -368,9 +404,10 @@ function start(saved){
   $('load').remove();$('stage').append(ren.domElement);
   ren.outputEncoding=THREE.sRGBEncoding;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.setPixelRatio(Math.min(devicePixelRatio,2));
   ren.domElement.setAttribute('aria-label','Block mat. Use a mouse or your fingers');
-  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(38,1,.1,200);
+  scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(38,1,.4,2400);
   orbit=new THREE.OrbitControls(cam,ren.domElement);orbit.enableDamping=!calm.matches;orbit.dampingFactor=.12;orbit.maxPolarAngle=1.52;orbit.minDistance=4;orbit.maxDistance=80;
   orbit.addEventListener('change',()=>{dirty=true;if(hand)hand.cells=null});
+  orbit.addEventListener('start',()=>glide=null);
   sky=new THREE.HemisphereLight(0xffffff,0x9fb9bb,.72);sun=new THREE.DirectionalLight(0xfff4e2,.78);
   sun.position.set(-11,24,13);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;
   Object.assign(sun.shadow.camera,{left:-23,right:23,top:23,bottom:-23,near:1,far:70});scene.add(sky,sun);
@@ -404,32 +441,54 @@ function size(){const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||
   if(hand)hand.cells=null;free={x:(w-l)/w,y:Math.max(.3,(h-top-b)/h)};cam.setViewOffset(w,h,-l/2,(b-top)/2,w,h);dirty=true;
 }
 function fit(){
+  glide=null;
   const b=new THREE.Box3();for(const x of blocks.values())b.expandByPoint(new THREE.Vector3(x.p[0],x.p[1]+.5,x.p[2]));
   if(b.isEmpty())b.set(new THREE.Vector3(-4,0,-4),new THREE.Vector3(4,1,4));
   const c=b.getCenter(new THREE.Vector3()),r=Math.max(3.4,b.getSize(new THREE.Vector3()).length()/2+.9);
   const far=r/Math.sin(Math.atan(Math.tan(19*Math.PI/180)*Math.min(free.y,cam.aspect*free.x)))*.92;orbit.target.set(c.x,Math.max(0,c.y-r*.06),c.z);
-  cam.position.copy(orbit.target).add(new THREE.Vector3(.42,.62,.82).normalize().multiplyScalar(Math.min(76,far)));orbit.update();
+  cam.position.copy(orbit.target).add(new THREE.Vector3(.42,.62,.82).normalize().multiplyScalar(Math.min(orbit.maxDistance-4,far)));orbit.update();
   // Then move in or out until the blocks just fill the part of the screen that is free
   for(let k=0;k<5&&blocks.size;k++){
     cam.updateMatrixWorld();let m=0;const v=new THREE.Vector3(),o=cam.view;
     for(const x of blocks.values())for(const a of [-.6,.6])for(const e of [0,1.2])for(const g of [-.6,.6]){v.set(x.p[0]+a,x.p[1]+e,x.p[2]+g).project(cam);m=Math.max(m,Math.abs(v.x+2*o.offsetX/o.fullWidth)/free.x,Math.abs(v.y-2*o.offsetY/o.fullHeight)/free.y)}
-    const d=cam.position.clone().sub(orbit.target);cam.position.copy(orbit.target).add(d.setLength(Math.min(76,Math.max(13,d.length()*(.35+.65*m/.88)))));orbit.update();
+    const d=cam.position.clone().sub(orbit.target);cam.position.copy(orbit.target).add(d.setLength(Math.min(orbit.maxDistance-4,Math.max(13,d.length()*(.35+.65*m/.88)))));orbit.update();
   }
   dirty=true;
+}
+// How far the view may go back, and how far the sunlight reaches, both grow with the tallest tower
+let tall=0;
+function reachUp(h){
+  h=Math.ceil(h/8)*8;if(h===tall)return;tall=h;orbit.maxDistance=Math.max(80,h*3.4+30);
+  const more=Math.max(0,h-8),c=sun.shadow.camera;sun.position.set(-11,24,13).multiplyScalar(1+more/24);c.top=23+more*.6;c.far=70+more*2.6;c.updateProjectionMatrix();
+}
+// After a block goes on, follow the top of its tower, so there is always room above it for the next one.
+// The whole tower stays in view while its blocks are big enough to touch; after that only its upper part.
+let glide=null;
+function follows(id){
+  const b=blocks.get(id);if(!b)return;const p=chain(b).reduce((m,x)=>x.p[1]>m.p[1]?x:m).p,peak=p[1]+2.6,edge=$('tools').getBoundingClientRect().bottom+8;
+  cam.updateMatrixWorld();const high=()=>onScreen(new THREE.Vector3(p[0],peak,p[2])).y;if(high()>=edge)return;
+  const pos=cam.position.clone(),aimed=orbit.target.clone(),off=pos.clone().sub(aimed),dist=off.length(),flat=Math.hypot(off.x,off.z)/dist,h=ren.domElement.clientHeight,room=h*free.y*.9;
+  const span=Math.min(peak,room/Math.min(36,onScreen(spot(p)).s)/flat),d=Math.min(orbit.maxDistance,Math.max(dist,span*flat*h/2/HALFV/room));let y=Math.max(aimed.y,peak-span/2);
+  for(let k=0;k<80;k++){orbit.target.y=y;cam.position.copy(orbit.target).add(off.setLength(d));cam.lookAt(orbit.target);cam.updateMatrixWorld();if(high()>=edge)break;y+=.35}
+  cam.position.copy(pos);orbit.target.copy(aimed);cam.lookAt(aimed);cam.updateMatrixWorld();glide={y,d};
+}
+function gliding(dt){
+  const off=cam.position.clone().sub(orbit.target),d=off.length(),k=calm.matches?1:1-Math.exp(-dt/130),end=k===1||Math.abs(glide.y-orbit.target.y)<.01&&Math.abs(glide.d-d)<.02;
+  orbit.target.y=end?glide.y:orbit.target.y+(glide.y-orbit.target.y)*k;cam.position.copy(orbit.target).add(off.setLength(end?glide.d:d+(glide.d-d)*k));if(end)glide=null;dirty=true;
 }
 const Y=new THREE.Vector3(0,1,0),M=new THREE.Matrix4(),ONE=new THREE.Vector3(1,1,1),spin=d=>new THREE.Quaternion().setFromUnitVectors(Y,new THREE.Vector3(...d)),spot=p=>new THREE.Vector3(p[0],p[1]+.5,p[2]);
 function sync(){
   if(!held)ghost.count=glow.count=mark.count=0; // nothing in hand, so nothing but the blocks may stay on the mat
   if(recent&&!recent.ids.every(id=>blocks.has(id)))recent=null;
   for(const id of vis.keys())if(!blocks.has(id))vis.delete(id);
-  let i=0;const n=KINDS.map(()=>0);
+  opened=null;let i=0,h=0;const n=KINDS.map(()=>0);
   for(const b of blocks.values()){
-    n[b.c]++;let v=vis.get(b.id);const to=spot(b.p),q=spin(b.d);
+    n[b.c]++;h=Math.max(h,b.p[1]+1);let v=vis.get(b.id);const to=spot(b.p),q=spin(b.d);
     if(!v){v={p:to.clone(),q:q.clone()};const f=from.get(b.id);if(f)v.p.add(new THREE.Vector3(...f));vis.set(b.id,v)}
     from.delete(b.id);v.to=to;v.tq=q;v.i=i;if(calm.matches){v.p.copy(to);v.q.copy(q)}
     solid.setColorAt(i++,tint[b.c]);
   }
-  solid.count=i;solid.instanceColor.needsUpdate=true;dirty=true;move(0);
+  reachUp(h);solid.count=i;solid.instanceColor.needsUpdate=true;dirty=true;move(0);
   KINDS.forEach((k,j)=>$('n'+j).textContent=j===BOW?'7 colors':blocksOf(n[j]));
   $('sum').textContent=`${blocksOf(blocks.size)} on the mat, ${Math.round(blocks.size*GRAMS).toLocaleString('en-US')} g of PETG`;
 }
@@ -445,6 +504,7 @@ let last=0;
 function loop(t){
   requestAnimationFrame(loop);const dt=Math.min(60,t-last);last=t;
   if(sway){if(hand)hand.cells=null;const q=Math.abs(sway)<.004||calm.matches?sway:sway*(1-Math.exp(-dt/70));sway-=q;cam.position.sub(orbit.target).applyAxisAngle(Y,q).add(orbit.target);dirty=true}
+  if(glide)gliding(dt);
   orbit.update();if(hand)follow(dt);const busy=move(dt);if(busy||dirty){dirty=false;ren.render(scene,cam)}}
 
 /* ---------- saved builds, kept on this device ---------- */
@@ -491,18 +551,23 @@ function look(){
   const o=caster.ray.origin.toArray(),d=caster.ray.direction.toArray();let best=null;
   for(const b of blocks.values()){const h=boxHit(o,d,b.p);if(h&&(!best||h.t<best.t))best={...h,b}}
   if(shown)for(const p of shown.parts){const h=boxHit(o,d,p.p);if(h&&(!best||h.t<best.t-1e-6)){best={...(best||{t:1e9}),onGhost:true};break}}
-  if(best&&best.b)return{cell:add(best.b.p,best.n),b:best.b,onGhost:best.onGhost};
+  if(best&&best.b)return{cell:add(best.b.p,best.n),b:best.b,n:best.n,pt:add(o,d,best.t),onGhost:best.onGhost};
   const t=-o[1]/d[1];if(t>0){const x=Math.round(o[0]+d[0]*t),z=Math.round(o[2]+d[2]*t);if(Math.abs(x)<=HALF&&Math.abs(z)<=HALF)return{cell:[x,0,z],floor:true,onGhost:best&&best.onGhost}}
   return best?{cell:null,onGhost:true}:null;
 }
 const RED=lin('#d0301c');
+function between(t){
+  if(!t.pt)return null;const c=spot(t.b.p).toArray();
+  for(const m of SIX){if(m[0]*t.n[0]+m[1]*t.n[1]+m[2]*t.n[2])continue;const e=add(t.pt,c,-1);if(e[0]*m[0]+e[1]*m[1]+e[2]*m[2]<.27)continue;const g=m[1]<0&&!t.b.p[1]?foot(t.b):seam(t.b,m),q=g&&wedges(held,g,0);if(q)return q}
+  return null;
+}
 function aim(){
   if(!ren)return;const t=look();target=held&&t&&t.cell?t:null;over=!held&&t&&t.b||null;
-  shown=target?choose(held,target):null;ghost.count=0;glow.count=0;
+  shown=target?between(t)||choose(held,target):null;open(shown);ghost.count=0;glow.count=0;
   if(shown){
     shown.parts.forEach((p,i)=>{ghost.setMatrixAt(i,M.compose(spot(p.p),spin(p.d),ONE));ghost.setColorAt(i,shown.ok?tint[p.c]:tint[p.c].clone().lerp(RED,.8))});ghost.count=shown.parts.length;
     const how=dragging?'. Let go to place it':'';
-    tell(shown.ok?(shown.joints?`Clicks on here at ${spotsOf(shown.joints)}${how}`:'It can go here'+how):WHY[shown.why],!shown.ok);
+    tell(shown.gap?'Making room. It clicks in between'+how:shown.ok?(shown.joints?`Clicks on here at ${spotsOf(shown.joints)}${how}`:'It can go here'+how):WHY[shown.why],!shown.ok);
   }
   if(over){const g=whole?chain(over):[over];g.forEach((b,i)=>glow.setMatrixAt(i,M.compose(spot(b.p),spin(DIR.U),ONE)));glow.count=g.length}
   for(const m of [ghost,glow]){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
@@ -525,7 +590,7 @@ function reach(p){
   return best;
 }
 function grab(e,from){
-  const b=from.b;let home=null,start=null,off=[0,0],size=onScreen(orbit.target).s;
+  const b=from.b,was=b&&(whole?chain(b):[b]).map(x=>({c:x.c,p:x.p,d:x.d})),rest=b&&snap();let home=null,start=null,off=[0,0],size=onScreen(orbit.target).s;
   if(b){home=onScreen(spot(b.p));size=home.s;off=[home.x-from.x,home.y-from.y];start=[b.p,vis.get(b.id).p.clone()]}
   mouse=null;if(b)pick(b);else newBlock(from.chip);
   if(!held)return false;
@@ -533,7 +598,11 @@ function grab(e,from){
   hand={x:e.clientX,y:e.clientY,x0:from.x,y0:from.y,far:0,off,home:b&&b.p,left:!b,chip:!b,
     // Hold it high enough to see it past the finger. A pencil tip hides nothing.
     lift:e.pointerType==='pen'?10:Math.min(84,Math.max(44,size*.8)),
-    parts:start&&held.views[0].map(p=>({p:start[1].clone().add(vec(p.o)),q:spin(p.d)})),cells:null,snap:null,key:'',msg:''};
+    parts:start&&held.views[0].map(p=>({p:start[1].clone().add(vec(p.o)),q:spin(p.d)})),cells:null,seams:null,tried:new Map(),snap:null,key:'',msg:''};
+  // If nothing above it came down, the place it came from is still there, and it may always go back
+  if(b){const ids=new Set(blocks.keys());if(JSON.parse(rest).every(r=>!ids.has(r[0])||same(blocks.get(r[0]).p,r.slice(2,5)))&&was.every(p=>!at(p.p))){
+    const own=new Set(was.map(p=>p.p.join()));let joints=0;for(const p of was)for(const n of SIX){const q=at(add(p.p,n));if(q&&!own.has(q.p.join())&&joined(p,q))joints++}
+    if(joints)hand.back={ok:true,i:0,a:0,parts:was,cell:b.p,joints,home:true}}}
   return true;
 }
 // Every empty cell that touches a block on a side the camera can see
@@ -549,6 +618,8 @@ function openCells(){
   return [...out.values()];
 }
 const hidden=c=>{const o=cam.position.toArray(),v=add([c[0],c[1]+.5,c[2]],o,-1),l=Math.hypot(...v),d=v.map(x=>x/l);for(const b of blocks.values()){const h=boxHit(o,d,b.p);if(h&&h.t<l-.6)return true}return false};
+// Something else stands in front of this seam
+const covered=c=>{const o=cam.position.toArray(),v=add(spot(middle(c)).toArray(),o,-1),l=Math.hypot(...v),d=v.map(x=>x/l);let best=null;for(const b of blocks.values()){const h=boxHit(o,d,b.p);if(h&&(!best||h.t<best.t))best={t:h.t,b}}return!!best&&best.b!==c.a&&best.b!==c.b&&best.t<l-.75};
 function fitAt(cell,a){
   const cur=attempt(held,held.v,{cell},a);if(cur.ok&&cur.joints)return cur;if(a)return null;
   const like=q=>q.parts.reduce((m,p,k)=>m+p.d.reduce((t,x,j)=>t+x*held.views[held.v][k].d[j],0),0);
@@ -556,20 +627,29 @@ function fitAt(cell,a){
 }
 // The best place to click near the block in hand. The top of a block pulls hardest: that is where most blocks go.
 function seek(px,py,float){
-  const h=hand,view=held.views[held.v],list=[];h.cells=h.cells||openCells();
+  const h=hand,view=held.views[held.v],list=[];if(!h.cells){h.cells=openCells();h.seams=(h.seams||seams()).map(g=>({...g,g:g.g||g,...onScreen(spot(middle(g)))}))}
   let homeD=9;if(!h.left){const c=onScreen(spot(h.home));homeD=Math.hypot(c.x-px,c.y-py)/Math.max(c.s,50);if(homeD>1.3)h.left=true}
   view.slice(0,12).forEach((part,a)=>{
     const at0=a?onScreen(float.clone().add(vec(part.o))):{x:px,y:py};
     for(const c of h.cells){
-      const d=Math.hypot(c.x-at0.x,c.y-at0.y)/Math.max(c.s,50),stay=h.snap&&h.snap.a===a&&same(h.snap.cell,c.cell)?.25:0;
+      const d=Math.hypot(c.x-at0.x,c.y-at0.y)/Math.max(c.s,50),stay=h.snap&&!h.snap.gap&&h.snap.a===a&&same(h.snap.cell,c.cell)?.25:0;
       if(d<(c.up?1.25:.85)+stay)list.push({c,a,score:d-(c.up?.45:0)-stay+a*.02});
     }
+    // Right on the line between two blocks. Beside it the sides win, and on the top block the top does.
+    for(const c of h.seams){
+      const d=Math.hypot(c.x-at0.x,c.y-at0.y)/Math.max(c.s,50),stay=h.snap&&h.snap.gap&&h.snap.a===a&&h.snap.gap.g===c.g?.2:0;
+      if(d<.5+stay)list.push({c,a,score:d-stay+a*.02});
+    }
   });
+  if(h.back&&(h.left||homeD<.45)){const c=onScreen(spot(h.home)),d=Math.hypot(c.x-px,c.y-py)/Math.max(c.s,50);if(d<.7)list.push({c,a:0,back:true,score:d-.3})}
   list.sort((p,q)=>p.score-q.score);let turned=null;
-  for(const {c,a} of list.slice(0,14)){
-    const q=fitAt(c.cell,a);if(!q||hidden(c.cell))continue;
+  for(const {c,a,back} of list.slice(0,14)){
+    if(back)return h.back;
+    let q;
+    if(c.g){const k=[h.seams.indexOf(c),a,held.v].join();if(!h.tried.has(k))h.tried.set(k,wedges(held,c.g,a));q=h.tried.get(k);if(!q||covered(c))continue}
+    else{q=fitAt(c.cell,a);if(!q||hidden(c.cell))continue}
     if(!h.left&&same(q.parts[0].p,h.home)&&homeD>.45)continue; // do not cling to the place it was just pulled from
-    q.cell=c.cell;q.a=a;if(view.length===1||q.i===held.v)return q;turned=turned||q;
+    if(!c.g){q.cell=c.cell;q.a=a}if(view.length===1||q.i===held.v)return q;turned=turned||q;
   }
   return turned;
 }
@@ -581,22 +661,22 @@ function follow(dt){
   const into=h.y>box.top&&h.y<box.bottom&&h.x>box.left&&h.x<box.right;
   if(into!==h.into){h.into=into;$('tray').classList.toggle('into',into);$('fly').hidden=!into;if(into)$('fly').innerHTML=cube(KINDS[view[0].c].hex)}
   let msg;
-  if(into){$('fly').style.transform=`translate(${h.x}px,${h.y}px)`;ghost.count=mark.count=0;h.parts=null;h.snap=null;h.key='';msg=h.chip?'Drag it onto the mat':'Let go to put it away'}
+  if(into){$('fly').style.transform=`translate(${h.x}px,${h.y}px)`;ghost.count=mark.count=0;h.parts=null;h.snap=null;h.key='';open(null);msg=h.chip?'Drag it onto the mat':'Let go to put it away'}
   else{
     const w=ren.domElement.clientWidth,H=ren.domElement.clientHeight,px=h.x+h.off[0]*(1-m),py=h.y+h.off[1]*(1-m)-h.lift*m;
     caster.setFromCamera({x:px/w*2-1,y:1-py/H*2},cam);const o=caster.ray.origin.toArray(),d=caster.ray.direction.toArray();
     // It floats just above the mat, right under the finger, and in front of any block that is in the way
     const low=Math.min(...view.map(p=>p.o[1])),most=cam.position.distanceTo(orbit.target)+14;let t=d[1]<-1e-4?(.75-low-o[1])/d[1]:most;if(t>most||t<0)t=most;
     for(const b of blocks.values()){const q=boxHit(o,d,b.p);if(q)t=Math.min(t,Math.max(1,q.t-.6))}
-    const float=new THREE.Vector3(...add(o,d,t)),s=seek(px,py,float),key=s?s.i+':'+s.parts[0].p.join():'';
-    if(s&&key!==h.key&&h.left)click(1,.3);h.key=key;h.snap=s;h.float=float;
+    const float=new THREE.Vector3(...add(o,d,t)),s=seek(px,py,float),key=s?(s.gap?'in ':'')+s.i+':'+s.parts[0].p.join():'';
+    if(s&&key!==h.key&&h.left)click(1,.3);h.key=key;h.snap=s;h.float=float;open(s);
     const goal=s?s.parts.map(p=>({p:spot(p.p),q:spin(p.d)})):view.map(p=>({p:float.clone().add(vec(p.o)),q:spin(p.d)}));
     if(!h.parts)h.parts=goal;const k=calm.matches?1:1-Math.exp(-dt/(s?38:14));
     h.parts.forEach((p,i)=>{p.p.lerp(goal[i].p,k);p.q.slerp(goal[i].q,k);ghost.setMatrixAt(i,M.compose(p.p,p.q,ONE));ghost.setColorAt(i,tint[view[i].c])});
     ghost.count=h.parts.length;ghost.instanceMatrix.needsUpdate=true;ghost.instanceColor.needsUpdate=true;
     const down=s?null:landing(float),low0=down?down.parts.filter(p=>p.p[1]===0):[];
     low0.forEach((p,i)=>mark.setMatrixAt(i,M.compose(new THREE.Vector3(p.p[0],.02,p.p[2]),spin(DIR.U),ONE)));mark.count=low0.length;mark.instanceMatrix.needsUpdate=true;
-    msg=s?'Snapped on. Let go to click it in':'It snaps on when it gets close to another block';
+    msg=s?s.gap?'Making room. Let go to click it in between':'Snapped on. Let go to click it in':'It snaps on when it gets close to another block';
   }
   if(msg!==h.msg)tell(h.msg=msg);
 }
@@ -606,11 +686,12 @@ function letGo(ok){
   let q=h.snap||landing(h.float);
   if(!q){const [x,z]=clampCell(h.float),ps=freeSpot(held.views[held.v],[x,0,z],0);if(ps)q={parts:ps,joints:0}}
   if(!q){cancel();return tell('The mat is full. Put some blocks away first',true)}
-  const before=held.before||snap();held=null;shown=null;
+  const before=held.before||snap();held=null;shown=null;part(q);
   recent={ids:q.parts.map((p,i)=>{const b=put({c:p.c,p:p.p,d:p.d}),v=h.parts&&h.parts[i];if(v&&!calm.matches)vis.set(b.id,{p:v.p.clone(),q:v.q.clone()});return b.id})};
+  if(q.gap)settle();
   const plain=x=>JSON.parse(x).map(y=>y.slice(1).join()).sort().join('|');
-  if(plain(before)===plain(snap())){sync();save();return tell()} // back where it was: nothing to undo
-  click(q.joints);done(before);tell(together(q.joints,count(recent.ids[0])));
+  if(plain(before)===plain(snap())){sync();save();if(!h.left)return tell();click(q.joints);return tell(together(q.joints,count(recent.ids[0])))} // back where it was: nothing to undo
+  click(q.joints);done(before);tell(together(q.joints,count(recent.ids[0])));follows(recent.ids[0]);
 }
 // A tap on a color puts one block on the mat
 function drop(i){
@@ -624,7 +705,7 @@ function choice(b){
   if(!calm.matches)g.forEach(x=>vis.get(x.id).p.y+=.3);click(0,.4);dirty=true;tell('Picked. Drag it, or tap Turn');
 }
 function turnHand(){
-  const h=hand,n=held.views.length;if(h.into)return;const s=h.snap,[x,z]=h.float?clampCell(h.float):[0,0];
+  const h=hand,n=held.views.length;if(h.into||h.snap&&(h.snap.gap||h.snap.home))return;const s=h.snap,[x,z]=h.float?clampCell(h.float):[0,0];
   for(let k=1,i=s?s.i:held.v;k<n;k++){i=(i+1)%n;const q=s?attempt(held,i,{cell:s.cell},s.a):attempt(held,i,{cell:[x,0,z],floor:true});if(s?q.ok&&q.joints:q.why!=='floor'){held.v=i;return}}
 }
 function turnRecent(){
